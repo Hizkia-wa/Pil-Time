@@ -6,9 +6,10 @@ import (
 	"backend/internal/ports/outbound"
 	"backend/pkg/email"
 	"backend/pkg/utils"
+	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/rand"
+	"math/big"
 	"time"
 )
 
@@ -120,7 +121,10 @@ func (u *PasienUsecase) ForgotPassword(req *dto.ForgotPasswordRequest) (*dto.For
 	}
 
 	// Generate 6-digit random code
-	code := generateRandomCode()
+	code, err := generateRandomCode()
+	if err != nil {
+		return nil, fmt.Errorf("gagal membuat kode reset: %w", err)
+	}
 
 	// Set expiry time (15 menit)
 	expiryTime := time.Now().Add(15 * time.Minute)
@@ -203,10 +207,13 @@ func (u *PasienUsecase) ResetPassword(req *dto.ResetPasswordRequest) (*dto.Reset
 }
 
 // generateRandomCode generate 6-digit random code
-func generateRandomCode() string {
-	rand.Seed(time.Now().UnixNano())
-	code := rand.Intn(900000) + 100000 // Generate number between 100000-999999
-	return fmt.Sprintf("%06d", code)
+func generateRandomCode() (string, error) {
+	code, err := rand.Int(rand.Reader, big.NewInt(900000))
+	if err != nil {
+		return "", fmt.Errorf("generate reset code: %w", err)
+	}
+
+	return fmt.Sprintf("%06d", code.Int64()+100000), nil
 }
 
 // GetPasienDashboard mengambil data dashboard untuk pasien dengan jadwal hari ini
