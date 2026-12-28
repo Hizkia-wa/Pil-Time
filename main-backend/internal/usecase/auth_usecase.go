@@ -6,9 +6,10 @@ import (
 	"backend/internal/ports/outbound"
 	"backend/pkg/email"
 	"backend/pkg/utils"
+	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/rand"
+	"math/big"
 	"time"
 )
 
@@ -149,7 +150,10 @@ func (u *AuthUsecase) ForgotPassword(req *dto.ForgotPasswordRequest) (*dto.Forgo
 		return nil, errors.New("email tidak terdaftar")
 	}
 
-	code := generateAuthResetCode()
+	code, err := generateAuthResetCode()
+	if err != nil {
+		return nil, fmt.Errorf("gagal membuat kode reset: %w", err)
+	}
 	expiryTime := time.Now().Add(15 * time.Minute)
 
 	if err := u.pasienRepo.UpdateResetCode(req.Email, code, expiryTime); err != nil {
@@ -236,8 +240,11 @@ func (u *AuthUsecase) ValidateToken(tokenString string) (*dto.ValidateTokenRespo
 
 // Helper
 
-func generateAuthResetCode() string {
-	rand.Seed(time.Now().UnixNano())
-	code := rand.Intn(900000) + 100000
-	return fmt.Sprintf("%06d", code)
+func generateAuthResetCode() (string, error) {
+	code, err := rand.Int(rand.Reader, big.NewInt(900000))
+	if err != nil {
+		return "", fmt.Errorf("generate auth reset code: %w", err)
+	}
+
+	return fmt.Sprintf("%06d", code.Int64()+100000), nil
 }
